@@ -51,17 +51,16 @@ function Icon({ name, size = 18 }) {
 function LogoMark({ size = 46 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="logo-mark">
-      <defs>
-        <linearGradient id="ssk-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#2dd4bf" />
-          <stop offset="1" stopColor="#0b766e" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="15" fill="#0a1830" />
-      <path d="M32 7l19 6.5V28c0 13.5-8.2 22.4-19 29C21.2 50.4 13 41.5 13 28V13.5z" fill="url(#ssk-g)" />
-      <path d="M27 24.5 32 20v24" fill="none" stroke="#04211e" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect width="64" height="64" fill="#141310" />
+      <path d="M24 14 34 9v40" fill="none" stroke="#F4F1E8" strokeWidth="7" strokeLinecap="square" strokeLinejoin="miter" />
+      <rect x="42" y="42" width="10" height="10" fill="#FF4D00" />
+      <path d="M8 56h48" stroke="#F4F1E8" strokeWidth="2" strokeDasharray="4 4" />
     </svg>
   );
+}
+
+function Stamp({ children, className = '' }) {
+  return <span className={`stamp ${className}`} aria-hidden="true">{children}</span>;
 }
 
 const prefersReducedMotion = () =>
@@ -87,6 +86,16 @@ function AnimatedNumber({ value, format = (v) => Math.round(v).toLocaleString('e
     return () => cancelAnimationFrame(raf);
   }, [value, duration]);
   return <>{format(display)}</>;
+}
+
+function FlipWords({ words }) {
+  return (
+    <span className="flip-words" aria-label={words[0]}>
+      <span className="flip-track" aria-hidden="true">
+        {[...words, words[0]].map((w, i) => <span className="flip-word" key={i}>{w}</span>)}
+      </span>
+    </span>
+  );
 }
 
 function loadState() {
@@ -157,6 +166,18 @@ export default function App() {
   }, [state]);
 
   useEffect(() => {
+    const onMove = (e) => {
+      const el = e.target.closest?.('.card, .kpi, .lab-stat');
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      el.style.setProperty('--my', `${e.clientY - r.top}px`);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onMove);
+  }, []);
+
+  useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 4200);
     return () => clearTimeout(t);
@@ -186,46 +207,83 @@ export default function App() {
     setToast({ kind: 'ok', text: 'Demo data reset to the original seed.' });
   }
 
+  const tickerItems = [
+    `${stats.duplicatesPrevented} DUPLICATE CHARGES PREVENTED`,
+    `${stats.totalPayments} PAYMENTS SETTLED EXACTLY ONCE`,
+    `SUCCESS RATE ${stats.successRate.toFixed(1)}%`,
+    'SAME KEY + SAME PAYLOAD = REPLAY, NEVER RE-CHARGE',
+    'SAME KEY + DIFFERENT PAYLOAD = 409 CONFLICT',
+    'DOUBLE-ENTRY LEDGER · DEBITS = CREDITS',
+    'INR · USD · EUR',
+  ];
+  const activeIndex = TABS.findIndex(([id]) => id === tab);
+
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <LogoMark size={46} />
-          <div>
-            <div className="brand-name">SSK PayOnce</div>
-            <div className="brand-sub">Idempotent Payment Gateway</div>
+      <header className="masthead">
+        <div className="edition-bar">
+          <span>Vol. 01 — Payments Infrastructure</span>
+          <span className="edition-mid">The Ledger Edition</span>
+          <span>Hyderabad, India · Est. 2026</span>
+        </div>
+        <div className="masthead-row">
+          <button className="wordmark" onClick={() => setTab('dashboard')} aria-label="SSK PayOnce — go to dashboard">
+            <LogoMark size={52} />
+            <span className="wordmark-text">SSK&nbsp;PayOnce<sup>®</sup></span>
+          </button>
+          <div className="masthead-meta">
+            <span className="live-badge"><span className="live-dot" /> Demo live</span>
+            <span className="masthead-author">By <strong>Suguru Sanjeeva Kumar</strong><br />B.Tech CSE · Geethanjali College</span>
+            <button className="btn btn-ghost btn-small" onClick={resetDemo}>
+              <Icon name="refresh" size={13} /> Reset demo
+            </button>
           </div>
         </div>
+        <div className="ticker" aria-hidden="true">
+          <div className="ticker-track">
+            {[0, 1].map((copy) => (
+              <span className="ticker-seq" key={copy}>
+                {tickerItems.map((item) => (
+                  <span className="ticker-item" key={item}>{item}<i>◆</i></span>
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      <div className="body-grid">
+      <aside className="rail">
+        <div className="rail-label">Index</div>
         <nav className="nav">
-          {TABS.map(([id, label, icon]) => (
+          {TABS.map(([id, label], i) => (
             <button key={id} className={`nav-item ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
-              <Icon name={icon} size={17} /> {label}
+              <span className="nav-num">{String(i + 1).padStart(2, '0')}</span>
+              <span className="nav-label">{label}</span>
+              <span className="nav-arrow" aria-hidden="true">→</span>
             </button>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          <div className="sidebar-proof">
-            <strong><AnimatedNumber value={stats.duplicatesPrevented} /></strong>
-            <span>duplicate charges prevented</span>
-          </div>
-          <button className="btn btn-ghost btn-block" onClick={resetDemo}>
-            <Icon name="refresh" size={15} /> Reset demo data
-          </button>
-          <p className="sidebar-author">
-            Built by <strong>Suguru Sanjeeva Kumar</strong>
-            <br />B.Tech CSE, Geethanjali College
-          </p>
+        <div className="rail-proof">
+          <Stamp className="stamp-proof">Charged once ✓</Stamp>
+          <strong><AnimatedNumber value={stats.duplicatesPrevented} /></strong>
+          <span>duplicate charges<br />prevented to date</span>
         </div>
+        <p className="rail-colophon">
+          Set in Helvetica &amp; mono.<br />
+          Printed on pixels, Hyderabad.<br />
+          No customer was charged twice<br />in the making of this demo.
+        </p>
       </aside>
 
       <main className="main">
-        <header className="topbar">
-          <div>
-            <div className="eyebrow">SSK Series · Project 01 · Payments Infrastructure</div>
-            <h1>{TABS.find(([id]) => id === tab)?.[1]}</h1>
-            <p className="topbar-sub">Double-clicks, retries and network timeouts can never double-charge a customer.</p>
+        <header className="section-head">
+          <span className="section-num">{String(activeIndex + 1).padStart(2, '0')}</span>
+          <div className="section-head-text">
+            <div className="eyebrow">SSK Series · Project 01 · {TABS[activeIndex]?.[1]}</div>
+            <h1>{TABS[activeIndex]?.[1]}</h1>
           </div>
-          <span className="live-badge"><span className="live-dot" /> Demo live · INR + USD + EUR</span>
+          <p className="section-standfirst">Double-clicks, retries and network timeouts can never double-charge a customer.</p>
         </header>
 
         {booting ? (
@@ -269,6 +327,7 @@ export default function App() {
           </span>
         </footer>
       </main>
+      </div>
 
       {selectedPayment && (
         <PaymentDrawer
@@ -318,8 +377,9 @@ function Dashboard({ state, stats, onSelectPayment, goTab }) {
     <div className="stack">
       <section className="hero">
         <div className="hero-copy">
-          <div className="hero-badge"><Icon name="shield" size={14} /> Idempotency, proven live</div>
-          <h2 className="hero-title">One request. One charge.<br /><span>No matter how many retries.</span></h2>
+          <div className="hero-badge">Fig. 01 — Idempotency, proven live</div>
+          <h2 className="hero-title">One request.<br /><em>One charge.</em></h2>
+          <p className="hero-kicker">No matter how many <FlipWords words={['retries.', 'double-clicks.', 'timeouts.', 'refreshes.']} /></p>
           <p>Double-clicks, app retries and dropped network responses all carry the same Idempotency-Key — PayOnce replays the original result instead of charging again.</p>
           <div className="hero-actions">
             <button className="btn btn-primary" onClick={() => goTab('simulator')}><Icon name="play" size={16} /> Try the Retry Simulator</button>
@@ -344,16 +404,16 @@ function Dashboard({ state, stats, onSelectPayment, goTab }) {
             <span className="flow-node-sub">1 debit · 1 credit</span>
             <span className="flow-once">charged ×1</span>
           </div>
+          <Stamp className="stamp-hero">Charged once ✓</Stamp>
         </div>
       </section>
 
       <section className="kpi-grid">
         {kpis.map((kpi, i) => (
-          <article className={`card kpi kpi-${kpi.tone}`} key={kpi.label} style={{ '--i': i }}>
-            <div className="kpi-icon"><Icon name={kpi.icon} size={19} /></div>
+          <article className={`kpi kpi-${kpi.tone}`} key={kpi.label} style={{ '--i': i }}>
+            <div className="kpi-index">{String(i + 1).padStart(2, '0')} / {kpi.label}</div>
             <div className="kpi-body">
               <div className="kpi-value">{kpi.node}</div>
-              <div className="kpi-label">{kpi.label}</div>
               <div className="kpi-sub">{kpi.sub}</div>
             </div>
           </article>
@@ -631,6 +691,7 @@ function PaymentDrawer({ payment, onClose, mutate, onError, onToast }) {
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside className="drawer" onClick={(e) => e.stopPropagation()}>
+        <div className="receipt-brand">SSK PayOnce® — Official Receipt</div>
         <div className="drawer-head">
           <div>
             <h2>{payment.id}</h2>
@@ -638,7 +699,9 @@ function PaymentDrawer({ payment, onClose, mutate, onError, onToast }) {
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={18} /></button>
         </div>
-        <div className="drawer-amount">{formatMoney(payment.amountMinor, payment.currency)} {statusPill(payment.status)}</div>
+        <div className="drawer-amount">{formatMoney(payment.amountMinor, payment.currency)} {statusPill(payment.status)}
+          {payment.status === 'succeeded' && <Stamp className="stamp-receipt">Paid once ✓</Stamp>}
+        </div>
         <dl className="detail-list">
           <div><dt>From</dt><dd>{payment.payerName}</dd></div>
           <div><dt>To</dt><dd>{payment.payeeName}</dd></div>
@@ -769,7 +832,7 @@ function RetrySimulator({ state, mutate, onError, onToast }) {
             </div>
             {!running && (
             <div className="sim-verdict verdict-pop">
-              <Icon name="shield" size={20} />
+              <Stamp className="stamp-verdict">Charged once ✓</Stamp>
               <div>
                 <strong>{summary.label}:</strong> {summary.count} requests sent · <strong>1 charge</strong> of{' '}
                 {formatMoney(summary.amountMinor, 'INR')} · {summary.count - 1} replayed responses · balance moved{' '}
@@ -882,7 +945,7 @@ function ConcurrencyLab({ state, mutate, onToast }) {
             <div className="lab-stat" style={{ '--i': 3 }}><strong>{formatMoney(result.startBalance, 'INR')}</strong><span>starting balance</span></div>
             <div className="lab-stat" style={{ '--i': 4 }}><strong>{formatMoney(result.endBalance, 'INR')}</strong><span>final balance</span></div>
             <div className={`lab-stat lab-pass ${result.integrityOk ? 'ok' : 'bad'}`} style={{ '--i': 5 }}>
-              <strong>{result.integrityOk ? '✓ PASS' : '✗ FAIL'}</strong>
+              <strong className="pass-stamp">{result.integrityOk ? '✓ PASS' : '✗ FAIL'}</strong>
               <span>balance integrity {result.integrityOk ? '(exact, never negative)' : ''}</span>
             </div>
           </div>
